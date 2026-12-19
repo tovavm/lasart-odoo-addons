@@ -130,7 +130,7 @@ class TestPushOrder(unittest.TestCase):
         res = push_order(self.api, payload())
         order = self.api.data["sale.order"][0]
         self.assertEqual(len(self.api.data["sale.order"]), 1)
-        self.assertEqual(order["origin"], "Melicor S00042")
+        self.assertEqual(order["origin"], "S00042")
         self.assertEqual(order["client_order_ref"], "S00042")
         self.assertEqual(order["user_id"], 7)
         self.assertEqual(order["team_id"], 1)

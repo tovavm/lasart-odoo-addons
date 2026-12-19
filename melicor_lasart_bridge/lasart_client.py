@@ -245,11 +245,12 @@ def _resolve_products(client, codes):
 def push_order(client, payload):
     """Create (or finish) the matching confirmed sale order in Lasart.
 
-    Idempotent: the Lasart order is found by its origin "Melicor <ref>".
+    Idempotent: the Lasart order is found by its Source Document (origin), which is the Melicor order number;
+    Melicor numbering differs from Lasart numbering, so the numbers never clash.
     Returns {"remote_id", "name", "state", "pickings", "total", "warnings"}.
     """
     ref = payload["ref"]
-    origin = "Melicor %s" % ref
+    origin = ref
     warnings = []
 
     existing = client.search_read("sale.order", [("origin", "=", origin)], ["id", "name", "state"], limit=1)
