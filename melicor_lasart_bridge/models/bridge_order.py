@@ -4,6 +4,8 @@ import threading
 from datetime import timedelta
 
 from odoo import _, fields, models
+from odoo.exceptions import UserError
+from odoo.tools import html_escape
 
 from ..lasart_client import (
     LasartError, classify_pickings, fetch_pickings, push_order, tracking_url)
@@ -211,8 +213,57 @@ class LasartBridgeOrder(models.Model):
                 for p in waiting)
         elif closed and not (self.shipment_ids or created):
             note = "All deliveries were cancelled in Lasart."
+        if closed and cfg.validate_shop_delivery and (self.shipment_ids or created):
+            error = self._close_shop_delivery()
+            if error:
+                # keep polling: the next run tries again
+                closed = False
+                note = (_("Shop delivery was not validated: %s") % error)[:250]
         self.write({"shipping_closed": closed, "shipping_note": note})
         created.filtered(lambda s: s.state == "pending")._send_mail()
+
+    def _close_shop_delivery(self):
+        """Write courier and tracking on the shop's own delivery and validate it.
+
+        No customer email is sent from here. Returns an error text, or False.
+        """
+        self.ensure_one()
+        pickings = self.order_id.picking_ids.filtered(
+            lambda p: p.picking_type_code == "outgoing" and p.state not in ("done", "cancel"))
+        if not pickings:
+            return False
+        shipments = self.shipment_ids.sorted("id")
+        tracking = ", ".join(t for t in shipments.mapped("tracking_ref") if t)
+        info = ", ".join(
+            ("%s %s" % (s.carrier_name or "", s.tracking_ref or "")).strip() for s in shipments)
+        try:
+            with self.env.cr.savepoint():
+                for picking in pickings:
+                    if tracking and "carrier_tracking_ref" in picking._fields:
+                        picking.carrier_tracking_ref = tracking
+                    picking.message_post(
+                        body=html_escape(_("Shipped from the Lasart warehouse: %s.") % info),
+                        subtype_xmlid="mail.mt_note")
+                    self._validate_shop_picking(picking)
+        except Exception as e:  # never break the polling of other orders
+            _logger.exception("Lasart bridge: cannot validate %s", self.order_id.name)
+            return str(e)[:200] or e.__class__.__name__
+        return False
+
+    @staticmethod
+    def _validate_shop_picking(picking):
+        if picking.state != "assigned":
+            picking.action_assign()
+        if picking.state != "assigned":
+            raise UserError(_("Delivery %s is not ready (%s).") % (picking.name, picking.state))
+        moves = picking.move_ids.filtered(lambda m: m.state not in ("done", "cancel"))
+        if "picked" in moves._fields:
+            moves.write({"picked": True})
+        result = picking.with_context(
+            skip_immediate=True, skip_backorder=True, skip_sms=True,
+            mail_notrack=True, mail_auto_subscribe_no_notify=True).button_validate()
+        if isinstance(result, dict):
+            raise UserError(_("Delivery %s needs a manual confirmation.") % picking.name)
 
     # ------------------------------------------------------------------
     # buttons

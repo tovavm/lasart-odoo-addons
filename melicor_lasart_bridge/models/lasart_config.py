@@ -26,6 +26,11 @@ class LasartBridgeConfig(models.Model):
     max_attempts = fields.Integer(
         "Max automatic attempts", default=12,
         help="After this many failed attempts an order waits for a manual retry.")
+    validate_shop_delivery = fields.Boolean(
+        "Validate the shop delivery when Lasart ships", default=True,
+        help="When all Lasart deliveries of an order are validated with courier and tracking, "
+             "the courier and tracking are written into the delivery of this shop and it is "
+             "validated (no email to the customer is sent by this step).")
     send_customer_email = fields.Boolean(
         "Send shipping email to customers",
         help="When off, shipments are recorded but no email is sent (they can be sent "

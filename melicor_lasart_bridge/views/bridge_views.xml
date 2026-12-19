@@ -190,6 +190,9 @@
                             <field name="max_attempts"/>
                         </group>
                     </group>
+                    <group string="Shop delivery">
+                        <field name="validate_shop_delivery"/>
+                    </group>
                     <group string="Customer shipping email">
                         <field name="send_customer_email"/>
                         <field name="mail_test_recipient"/>
