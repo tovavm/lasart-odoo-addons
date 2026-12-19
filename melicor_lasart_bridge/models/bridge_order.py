@@ -233,8 +233,11 @@ class LasartBridgeOrder(models.Model):
         if not pickings:
             return False
         shipments = self.shipment_ids.sorted("id")
-        tracking = ", ".join(t for t in shipments.mapped("tracking_ref") if t)
-        info = ", ".join(
+        # "BRT: 1234567890"; several parcels are joined with ", "
+        tracking = ", ".join(
+            ("%s: %s" % (s.carrier_name, s.tracking_ref)) if s.carrier_name else s.tracking_ref
+            for s in shipments if s.tracking_ref)
+        info =", ".join(
             ("%s %s" % (s.carrier_name or "", s.tracking_ref or "")).strip() for s in shipments)
         try:
             with self.env.cr.savepoint():
