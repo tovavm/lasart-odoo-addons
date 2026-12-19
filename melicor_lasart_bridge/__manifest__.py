@@ -9,7 +9,7 @@ Installed on the Melicor shop (melicor.it). When a website order is confirmed
 write-off happen in the main warehouse. Free stock of the main warehouse is
 mirrored back into the shop products.
 """,
-    "version": "17.0.1.0.0",
+    "version": "17.0.1.0.1",
     "category": "Sales",
     "author": "Lasart S.r.l.",
     "license": "LGPL-3",
