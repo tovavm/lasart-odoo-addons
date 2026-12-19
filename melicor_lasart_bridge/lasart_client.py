@@ -281,7 +281,7 @@ def push_order(client, payload):
         if payload.get("invoice"):
             invoice_id = _get_child(client, lookup, customer_id, payload["invoice"], "invoice", warnings)
 
-        order_id = client.create("sale.order", {
+        order_vals = {
             "partner_id": customer_id,
             "partner_invoice_id": invoice_id,
             "partner_shipping_id": shipping_id,
@@ -294,7 +294,15 @@ def push_order(client, payload):
                 (0, 0, {"product_id": products[line["code"]], "product_uom_qty": line["qty"]})
                 for line in lines
             ],
-        })
+        }
+        # Lasart's quotation template mails the customer on confirmation (the
+        # "Confirmation Mail" of sale_management). Orders coming from the shop must
+        # not trigger it: the shop already wrote to the customer, Lasart stays silent.
+        known = client.call("sale.order", "fields_get", [["sale_order_template_id"]],
+                            {"attributes": ["string"]})
+        if "sale_order_template_id" in known:
+            order_vals["sale_order_template_id"] = False
+        order_id = client.create("sale.order", order_vals)
         state = "draft"
 
     if state in ("draft", "sent"):

@@ -64,6 +64,7 @@ class FakeLasart:
         self.posted = []
         self.order_total = 100.0
         self.fail_confirm = False
+        self.has_template_field = True
 
     def search_read(self, model, domain, fields, limit=None, order=None):
         rows = [dict(r) for r in self.data[model] if _match(r, domain)]
@@ -86,6 +87,8 @@ class FakeLasart:
         return self.next_id
 
     def call(self, model, method, args=None, kwargs=None):
+        if model == "sale.order" and method == "fields_get":
+            return {"sale_order_template_id": {"string": "Quotation Template"}} if self.has_template_field else {}
         if model == "sale.order" and method == "action_confirm":
             if self.fail_confirm:
                 raise LasartError("sale.order.action_confirm: boom")
@@ -140,6 +143,17 @@ class TestPushOrder(unittest.TestCase):
         self.assertEqual(len(res["pickings"]), 1)
         self.assertEqual(res["warnings"], [])
         self.assertEqual(self.api.posted, [])
+
+    def test_order_created_without_quotation_template(self):
+        push_order(self.api, payload())
+        order = self.api.data["sale.order"][0]
+        self.assertIn("sale_order_template_id", order)
+        self.assertFalse(order["sale_order_template_id"])
+
+    def test_works_when_sale_management_is_absent(self):
+        self.api.has_template_field = False
+        push_order(self.api, payload())
+        self.assertNotIn("sale_order_template_id", self.api.data["sale.order"][0])
 
     def test_idempotent(self):
         push_order(self.api, payload())
