@@ -1,0 +1,6 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_lasart_bridge_config_system,lasart.bridge.config system,model_lasart_bridge_config,base.group_system,1,1,1,0
+access_lasart_bridge_order_system,lasart.bridge.order system,model_lasart_bridge_order,base.group_system,1,1,1,1
+access_lasart_bridge_order_manager,lasart.bridge.order sales manager,model_lasart_bridge_order,sales_team.group_sale_manager,1,0,0,0
+access_lasart_bridge_shipment_system,lasart.bridge.shipment system,model_lasart_bridge_shipment,base.group_system,1,1,1,1
+access_lasart_bridge_shipment_manager,lasart.bridge.shipment sales manager,model_lasart_bridge_shipment,sales_team.group_sale_manager,1,0,0,0

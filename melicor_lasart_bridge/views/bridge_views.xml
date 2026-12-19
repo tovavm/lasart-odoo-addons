@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Queue -->
+    <record id="view_lasart_bridge_order_tree" model="ir.ui.view">
+        <field name="name">lasart.bridge.order.tree</field>
+        <field name="model">lasart.bridge.order</field>
+        <field name="arch" type="xml">
+            <tree decoration-danger="state == 'error'" decoration-success="state == 'done'"
+                  decoration-muted="state == 'skipped'" create="false">
+                <field name="order_id"/>
+                <field name="state"/>
+                <field name="remote_order_name"/>
+                <field name="remote_pickings"/>
+                <field name="attempts"/>
+                <field name="last_attempt"/>
+                <field name="last_error"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_lasart_bridge_order_form" model="ir.ui.view">
+        <field name="name">lasart.bridge.order.form</field>
+        <field name="model">lasart.bridge.order</field>
+        <field name="arch" type="xml">
+            <form create="false">
+                <header>
+                    <button name="action_push_now" type="object" string="Send now" class="btn-primary"
+                            invisible="state in ('done', 'skipped')"/>
+                    <button name="action_retry" type="object" string="Reset and retry"
+                            invisible="state != 'error'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="pending,done"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="order_id"/>
+                            <field name="attempts"/>
+                            <field name="last_attempt"/>
+                        </group>
+                        <group>
+                            <field name="remote_order_id"/>
+                            <field name="remote_order_name"/>
+                            <field name="remote_pickings"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="last_error" invisible="not last_error"/>
+                        <field name="warnings" invisible="not warnings"/>
+                        <field name="shipping_note" invisible="not shipping_note"/>
+                        <field name="shipping_closed"/>
+                    </group>
+                    <field name="shipment_ids">
+                        <tree>
+                            <field name="picking_name"/>
+                            <field name="carrier_name"/>
+                            <field name="tracking_ref"/>
+                            <field name="date_done"/>
+                            <field name="state"/>
+                            <field name="sent_to"/>
+                        </tree>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_lasart_bridge_order_search" model="ir.ui.view">
+        <field name="name">lasart.bridge.order.search</field>
+        <field name="model">lasart.bridge.order</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="order_id"/>
+                <field name="remote_order_name"/>
+                <filter name="problems" string="Pending or error" domain="[('state', 'in', ('pending', 'error'))]"/>
+                <filter name="done" string="Sent" domain="[('state', '=', 'done')]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_lasart_bridge_order" model="ir.actions.act_window">
+        <field name="name">Orders sent to Lasart</field>
+        <field name="res_model">lasart.bridge.order</field>
+        <field name="view_mode">tree,form</field>
+        <field name="context">{'search_default_problems': 1}</field>
+    </record>
+
+    <!-- Shipments and customer emails -->
+    <record id="view_lasart_bridge_shipment_tree" model="ir.ui.view">
+        <field name="name">lasart.bridge.shipment.tree</field>
+        <field name="model">lasart.bridge.shipment</field>
+        <field name="arch" type="xml">
+            <tree decoration-danger="state == 'error'" decoration-success="state == 'sent'"
+                  decoration-muted="state == 'skipped'" create="false">
+                <field name="order_id"/>
+                <field name="picking_name"/>
+                <field name="carrier_name"/>
+                <field name="tracking_ref"/>
+                <field name="date_done"/>
+                <field name="state"/>
+                <field name="sent_to"/>
+                <field name="sent_at"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_lasart_bridge_shipment_form" model="ir.ui.view">
+        <field name="name">lasart.bridge.shipment.form</field>
+        <field name="model">lasart.bridge.shipment</field>
+        <field name="arch" type="xml">
+            <form create="false">
+                <header>
+                    <button name="action_send_mail" type="object" string="Send email to customer"
+                            class="btn-primary" invisible="state == 'sent'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="pending,sent"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="order_id"/>
+                            <field name="picking_name"/>
+                            <field name="date_done"/>
+                        </group>
+                        <group>
+                            <field name="carrier_name"/>
+                            <field name="tracking_ref"/>
+                            <field name="tracking_url"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="sent_to"/>
+                        <field name="sent_at"/>
+                        <field name="attempts"/>
+                        <field name="error" invisible="not error"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_lasart_bridge_shipment" model="ir.actions.act_window">
+        <field name="name">Shipments and emails</field>
+        <field name="res_model">lasart.bridge.shipment</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <!-- Mirrored stock -->
+    <record id="view_lasart_stock_tree" model="ir.ui.view">
+        <field name="name">product.product.lasart.stock.tree</field>
+        <field name="model">product.product</field>
+        <field name="arch" type="xml">
+            <tree create="false" edit="false" delete="false">
+                <field name="default_code"/>
+                <field name="display_name"/>
+                <field name="lasart_free_qty"/>
+                <field name="lasart_synced_at"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_lasart_stock" model="ir.actions.act_window">
+        <field name="name">Free stock in Lasart</field>
+        <field name="res_model">product.product</field>
+        <field name="view_mode">tree</field>
+        <field name="view_id" ref="view_lasart_stock_tree"/>
+        <field name="domain">[('default_code', '!=', False)]</field>
+    </record>
+
+    <!-- Settings (single record) -->
+    <record id="view_lasart_bridge_config_form" model="ir.ui.view">
+        <field name="name">lasart.bridge.config.form</field>
+        <field name="model">lasart.bridge.config</field>
+        <field name="arch" type="xml">
+            <form create="false" delete="false">
+                <header>
+                    <button name="action_test_connection" type="object" string="Test connection"
+                            class="btn-primary"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group string="Connection">
+                            <field name="enabled"/>
+                            <field name="url"/>
+                            <field name="db"/>
+                            <field name="login"/>
+                            <field name="api_key" password="True"/>
+                        </group>
+                        <group string="Orders in Lasart">
+                            <field name="team_name"/>
+                            <field name="pricelist_name"/>
+                            <field name="max_attempts"/>
+                        </group>
+                    </group>
+                    <group string="Customer shipping email">
+                        <field name="send_customer_email"/>
+                        <field name="mail_test_recipient"/>
+                        <field name="tracking_urls"/>
+                    </group>
+                    <group string="Stock synchronisation">
+                        <field name="last_stock_sync"/>
+                        <field name="last_stock_sync_info"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_lasart_bridge_config" model="ir.actions.act_window">
+        <field name="name">Lasart bridge settings</field>
+        <field name="res_model">lasart.bridge.config</field>
+        <field name="view_mode">form</field>
+        <field name="res_id" eval="ref('melicor_lasart_bridge.config_default')"/>
+    </record>
+
+    <!-- Menus -->
+    <menuitem id="menu_lasart_bridge_root" name="Lasart bridge" parent="sale.sale_menu_root"
+              sequence="95" groups="base.group_system"/>
+    <menuitem id="menu_lasart_bridge_orders" name="Orders sent to Lasart" parent="menu_lasart_bridge_root"
+              action="action_lasart_bridge_order" sequence="10"/>
+    <menuitem id="menu_lasart_bridge_shipments" name="Shipments and emails" parent="menu_lasart_bridge_root"
+              action="action_lasart_bridge_shipment" sequence="15"/>
+    <menuitem id="menu_lasart_bridge_stock" name="Free stock in Lasart" parent="menu_lasart_bridge_root"
+              action="action_lasart_stock" sequence="20"/>
+    <menuitem id="menu_lasart_bridge_config" name="Settings" parent="menu_lasart_bridge_root"
+              action="action_lasart_bridge_config" sequence="30"/>
+</odoo>

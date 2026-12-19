@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Sent from the sale order. The courier, tracking and link come from the context
+         (ctx) set by lasart.bridge.shipment._send_mail. Italian for Italian customers,
+         English for everybody else. Edit the text freely: noupdate keeps your changes. -->
+    <record id="mail_template_order_shipped" model="mail.template">
+        <field name="name">Melicor: order shipped (Lasart bridge)</field>
+        <field name="model_id" ref="sale.model_sale_order"/>
+        <field name="subject">{{ ('Il Suo ordine %s è stato spedito' if (object.partner_id.lang or '').startswith('it') else 'Your order %s has been shipped') % object.name }}</field>
+        <field name="email_from">{{ object.company_id.email_formatted or user.email_formatted }}</field>
+        <field name="partner_to">{{ object.partner_id.id }}</field>
+        <field name="auto_delete" eval="True"/>
+        <field name="body_html" type="html">
+<div style="margin: 0px; padding: 0px; font-size: 14px;">
+    <t t-set="is_it" t-value="(object.partner_id.lang or '').startswith('it')"/>
+    <t t-set="carrier" t-value="ctx.get('lasart_carrier')"/>
+    <t t-set="tracking" t-value="ctx.get('lasart_tracking')"/>
+    <t t-set="link" t-value="ctx.get('lasart_url')"/>
+    <t t-if="is_it">
+        <p>Gentile <t t-out="object.partner_id.name or ''">Cliente</t>,</p>
+        <p>Le confermiamo che il Suo ordine <strong t-out="object.name">S00001</strong> è stato spedito.</p>
+        <p>
+            Corriere: <strong t-out="carrier">DPD</strong><br/>
+            Numero di tracking: <strong t-out="tracking">00000000000000</strong>
+            <t t-if="link"><br/><a t-att-href="link">Segua la spedizione</a></t>
+        </p>
+        <p>Grazie per aver scelto Melicor.</p>
+        <p>Cordiali saluti,<br/>Melicor, Lasart S.r.l., Torino</p>
+    </t>
+    <t t-else="">
+        <p>Dear <t t-out="object.partner_id.name or ''">Customer</t>,</p>
+        <p>We are pleased to confirm that your order <strong t-out="object.name">S00001</strong> has been shipped.</p>
+        <p>
+            Courier: <strong t-out="carrier">DPD</strong><br/>
+            Tracking number: <strong t-out="tracking">00000000000000</strong>
+            <t t-if="link"><br/><a t-att-href="link">Track your shipment</a></t>
+        </p>
+        <p>Thank you for choosing Melicor.</p>
+        <p>Kind regards,<br/>Melicor, Lasart S.r.l., Torino</p>
+    </t>
+</div>
+        </field>
+    </record>
+</odoo>

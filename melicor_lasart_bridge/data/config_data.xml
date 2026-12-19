@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="config_default" model="lasart.bridge.config">
+        <field name="name">Lasart bridge</field>
+    </record>
+</odoo>
