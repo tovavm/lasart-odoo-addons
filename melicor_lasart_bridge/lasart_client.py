@@ -242,6 +242,16 @@ def _resolve_products(client, codes):
 # public API
 # --------------------------------------------------------------------------
 
+def _line_vals(products, line):
+    """Order line for Lasart. When the shop sends its price, it is written as is (net of
+    tax, discount already applied), so Lasart's pricelist does not overwrite it."""
+    vals = {"product_id": products[line["code"]], "product_uom_qty": line["qty"]}
+    if line.get("price_unit") is not None:
+        vals["price_unit"] = round(line["price_unit"], 6)
+        vals["discount"] = 0.0
+    return vals
+
+
 def push_order(client, payload):
     """Create (or finish) the matching confirmed sale order in Lasart.
 
@@ -290,10 +300,7 @@ def push_order(client, payload):
             "user_id": client.uid,
             "origin": origin,
             "client_order_ref": ref,
-            "order_line": [
-                (0, 0, {"product_id": products[line["code"]], "product_uom_qty": line["qty"]})
-                for line in lines
-            ],
+            "order_line": [(0, 0, _line_vals(products, line)) for line in lines],
         }
         # Lasart's quotation template mails the customer on confirmation (the
         # "Confirmation Mail" of sale_management). Orders coming from the shop must
@@ -322,7 +329,7 @@ def push_order(client, payload):
     notes = []
     melicor_total = payload.get("melicor_total")
     if melicor_total is not None and abs(order["amount_total"] - melicor_total) > 0.01:
-        notes.append("Total differs: shop %.2f, Lasart %.2f (check the B2C pricelist)."
+        notes.append("Total differs: shop %.2f (goods only), Lasart %.2f (check the prices and taxes)."
                      % (melicor_total, order["amount_total"]))
     if payload.get("skipped"):
         notes.append("Lines not transferred (services/delivery): %s." % ", ".join(payload["skipped"]))

@@ -65,7 +65,7 @@ class LasartBridgeOrder(models.Model):
         """Return the payload for push_order(), or None if nothing must be shipped."""
         self.ensure_one()
         order = self.order_id
-        lines, skipped = [], []
+        lines, skipped, goods_total = [], [], 0.0
         for line in order.order_line:
             product = line.product_id
             if line.display_type or not product or line.product_uom_qty <= 0:
@@ -76,7 +76,12 @@ class LasartBridgeOrder(models.Model):
             code = (product.default_code or "").strip()
             if not code:
                 raise LasartError(_("Product '%s' has no internal reference.") % product.display_name)
-            lines.append({"code": code, "qty": line.product_uom_qty})
+            # the shop's own price: net of discount and tax, per unit
+            lines.append({
+                "code": code, "qty": line.product_uom_qty,
+                "price_unit": line.price_subtotal / line.product_uom_qty,
+            })
+            goods_total += line.price_total
         if not lines:
             return None
         partner = order.partner_id
@@ -90,7 +95,7 @@ class LasartBridgeOrder(models.Model):
             "invoice": self._partner_data(invoice) if invoice and invoice != partner else None,
             "lines": lines,
             "skipped": skipped,
-            "melicor_total": order.amount_total,
+            "melicor_total": goods_total,
         }
 
     # ------------------------------------------------------------------

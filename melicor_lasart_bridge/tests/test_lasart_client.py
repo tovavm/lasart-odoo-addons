@@ -144,6 +144,13 @@ class TestPushOrder(unittest.TestCase):
         self.assertEqual(res["warnings"], [])
         self.assertEqual(self.api.posted, [])
 
+    def test_shop_price_is_written_into_the_line(self):
+        push_order(self.api, payload(lines=[{"code": "MEL-001", "qty": 2.0, "price_unit": 4.098361}]))
+        line = self.api.data["sale.order"][0]["lines"][0][2]
+        self.assertEqual(line["price_unit"], 4.098361)
+        self.assertEqual(line["discount"], 0.0)
+        self.assertEqual(line["product_uom_qty"], 2.0)
+
     def test_order_created_without_quotation_template(self):
         push_order(self.api, payload())
         order = self.api.data["sale.order"][0]
