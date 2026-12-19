@@ -25,7 +25,7 @@ class LasartBridgeShipment(models.Model):
         [("pending", "Email pending"), ("sent", "Email sent"), ("error", "Email error"),
          ("skipped", "Email not sent (disabled)")],
         default="pending", required=True, index=True)
-    attempts = fields.Integer(readonly=True)
+    attempts = fields.Integer(readonly=True, default=0)
     sent_to = fields.Char(readonly=True)
     sent_at = fields.Datetime(readonly=True)
     error = fields.Text(readonly=True)

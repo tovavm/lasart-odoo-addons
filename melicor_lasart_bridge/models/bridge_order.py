@@ -22,7 +22,7 @@ class LasartBridgeOrder(models.Model):
     state = fields.Selection(
         [("pending", "Pending"), ("done", "Sent"), ("error", "Error"), ("skipped", "Nothing to ship")],
         default="pending", required=True, index=True)
-    attempts = fields.Integer(readonly=True)
+    attempts = fields.Integer(readonly=True, default=0)
     last_attempt = fields.Datetime(readonly=True)
     last_error = fields.Text(readonly=True)
     warnings = fields.Text(readonly=True)
@@ -150,7 +150,7 @@ class LasartBridgeOrder(models.Model):
         retry_before = fields.Datetime.now() - timedelta(minutes=5)
         records = self.search([
             ("state", "in", ("pending", "error")),
-            ("attempts", "<", cfg.max_attempts),
+            "|", ("attempts", "=", False), ("attempts", "<", cfg.max_attempts),
             "|", ("last_attempt", "=", False), ("last_attempt", "<=", retry_before),
         ], limit=50, order="id")
         for record in records:
