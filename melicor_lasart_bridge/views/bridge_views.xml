@@ -187,6 +187,7 @@
                         <group string="Orders in Lasart">
                             <field name="team_name"/>
                             <field name="pricelist_name"/>
+                            <field name="partner_tag_name"/>
                             <field name="max_attempts"/>
                         </group>
                     </group>

@@ -201,6 +201,29 @@ def _get_customer(client, lookup, data, warnings):
     return _create_partner(client, lookup, data, warnings=warnings)
 
 
+def _tag_customer(client, partner_id, team_id, tag_name, warnings):
+    """Mark the customer as a shop customer for analytics: Salesperson (the API user),
+    Sales Team and a tag. Existing Lasart customers keep their own salesperson and team
+    when they have one (only the empty fields are filled); the tag is always added."""
+    try:
+        vals = {}
+        row = (client.search_read("res.partner", [("id", "=", partner_id)],
+                                  ["user_id", "team_id", "category_id"], limit=1) or [{}])[0]
+        if not row.get("user_id"):
+            vals["user_id"] = client.uid
+        if team_id and not row.get("team_id"):
+            vals["team_id"] = team_id
+        if tag_name:
+            tags = client.search_read("res.partner.category", [("name", "=", tag_name)], ["id"], limit=1)
+            tag_id = tags[0]["id"] if tags else client.create("res.partner.category", {"name": tag_name})
+            if tag_id not in (row.get("category_id") or []):
+                vals["category_id"] = [(4, tag_id)]
+        if vals:
+            client.call("res.partner", "write", [[partner_id], vals])
+    except LasartError as e:
+        warnings.append("Could not set salesperson, team or tag on the customer: %s" % e)
+
+
 def _get_child(client, lookup, parent_id, data, ptype, warnings):
     addr = _address_vals(lookup, data)
     domain = [("parent_id", "=", parent_id), ("type", "=", ptype)]
@@ -285,6 +308,7 @@ def push_order(client, payload):
 
         lookup = _Lookup(client)
         customer_id = _get_customer(client, lookup, payload["customer"], warnings)
+        _tag_customer(client, customer_id, team_id, payload.get("partner_tag"), warnings)
         shipping_id = invoice_id = customer_id
         if payload.get("shipping"):
             shipping_id = _get_child(client, lookup, customer_id, payload["shipping"], "delivery", warnings)

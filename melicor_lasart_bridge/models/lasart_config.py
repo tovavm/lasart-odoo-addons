@@ -23,6 +23,11 @@ class LasartBridgeConfig(models.Model):
              "which then takes precedence.")
     team_name = fields.Char("Sales team in Lasart", default="Website", required=True)
     pricelist_name = fields.Char("Pricelist in Lasart", default="B2C EUR pricelist", required=True)
+    partner_tag_name = fields.Char(
+        "Customer tag in Lasart", default="B2C",
+        help="Tag added to the customer card in Lasart (created if missing). The customer also "
+             "gets the API user as Salesperson and the sales team above when these are empty. "
+             "Leave empty to skip the tag.")
     max_attempts = fields.Integer(
         "Max automatic attempts", default=12,
         help="After this many failed attempts an order waits for a manual retry.")

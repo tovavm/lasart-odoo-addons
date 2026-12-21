@@ -90,6 +90,7 @@ class LasartBridgeOrder(models.Model):
             "ref": order.name,
             "team_name": cfg.team_name,
             "pricelist_name": cfg.pricelist_name,
+            "partner_tag": (cfg.partner_tag_name or "").strip(),
             "customer": self._partner_data(partner),
             "shipping": self._partner_data(shipping) if shipping and shipping != partner else None,
             "invoice": self._partner_data(invoice) if invoice and invoice != partner else None,

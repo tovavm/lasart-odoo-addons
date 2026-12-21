@@ -53,6 +53,7 @@ class FakeLasart:
             "res.country": [{"id": 105, "code": "IT"}],
             "res.country.state": [{"id": 300, "country_id": 105, "code": "TO"}],
             "res.partner": [],
+            "res.partner.category": [{"id": 50, "name": "B2C"}],
             "product.product": [
                 {"id": 11, "default_code": "MEL-001", "free_qty": 5.0},
                 {"id": 12, "default_code": "MEL-002", "free_qty": 0.0},
@@ -65,6 +66,7 @@ class FakeLasart:
         self.order_total = 100.0
         self.fail_confirm = False
         self.has_template_field = True
+        self.fail_partner_write = False
 
     def search_read(self, model, domain, fields, limit=None, order=None):
         rows = [dict(r) for r in self.data[model] if _match(r, domain)]
@@ -98,6 +100,17 @@ class FakeLasart:
                     self.next_id += 1
                     self.data["stock.picking"].append({"id": self.next_id, "name": "WH/OUT/%05d" % self.next_id})
                     order["picking_ids"] = [self.next_id]
+            return True
+        if model == "res.partner" and method == "write":
+            if self.fail_partner_write:
+                raise LasartError("res.partner.write: denied")
+            for row in self.data["res.partner"]:
+                if row["id"] in args[0]:
+                    for key, value in args[1].items():
+                        if key == "category_id":
+                            row["category_id"] = list(row.get("category_id") or []) + [c[1] for c in value]
+                        else:
+                            row[key] = value
             return True
         if model == "stock.picking" and method == "read":
             return [r for r in self.data["stock.picking"] if r["id"] in args[0]]
@@ -150,6 +163,43 @@ class TestPushOrder(unittest.TestCase):
         self.assertEqual(line["price_unit"], 4.098361)
         self.assertEqual(line["discount"], 0.0)
         self.assertEqual(line["product_uom_qty"], 2.0)
+
+    def test_new_customer_gets_salesperson_team_and_tag(self):
+        push_order(self.api, payload(partner_tag="B2C"))
+        partner = self.api.data["res.partner"][0]
+        self.assertEqual(partner["user_id"], 7)
+        self.assertEqual(partner["team_id"], 1)
+        self.assertEqual(partner["category_id"], [50])
+
+    def test_existing_customer_keeps_own_salesperson_and_team_but_gets_the_tag(self):
+        self.api.data["res.partner"].append({
+            "id": 900, "email": "anna_rossi@example.com", "parent_id": False,
+            "user_id": [3, "Marco"], "team_id": [9, "B2B"], "category_id": [60]})
+        push_order(self.api, payload(partner_tag="B2C"))
+        partner = self.api.data["res.partner"][0]
+        self.assertEqual(partner["user_id"], [3, "Marco"])
+        self.assertEqual(partner["team_id"], [9, "B2B"])
+        self.assertEqual(partner["category_id"], [60, 50])
+
+    def test_existing_customer_without_owner_gets_filled(self):
+        self.api.data["res.partner"].append({
+            "id": 900, "email": "anna_rossi@example.com", "parent_id": False})
+        push_order(self.api, payload(partner_tag="B2C"))
+        partner = self.api.data["res.partner"][0]
+        self.assertEqual((partner["user_id"], partner["team_id"]), (7, 1))
+
+    def test_missing_tag_is_created_and_empty_tag_is_skipped(self):
+        push_order(self.api, payload(partner_tag="Shop"))
+        self.assertEqual([t["name"] for t in self.api.data["res.partner.category"]], ["B2C", "Shop"])
+        api2 = FakeLasart()
+        push_order(api2, payload(partner_tag=""))
+        self.assertNotIn("category_id", api2.data["res.partner"][0])
+
+    def test_failing_customer_update_only_warns(self):
+        self.api.fail_partner_write = True
+        res = push_order(self.api, payload(partner_tag="B2C"))
+        self.assertEqual(res["state"], "sale")
+        self.assertTrue(any("salesperson" in w for w in res["warnings"]))
 
     def test_order_created_without_quotation_template(self):
         push_order(self.api, payload())
