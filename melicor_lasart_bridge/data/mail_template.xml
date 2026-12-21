@@ -14,7 +14,8 @@
         <field name="subject">{{ {'it': 'Il Suo ordine %s è stato spedito', 'de': 'Ihre Bestellung %s wurde versandt', 'uk': 'Ваше замовлення %s відправлено'}.get((object.partner_id.lang or '')[:2], 'Your order %s has been shipped') % object.name }}</field>
         <field name="email_from">{{ object.company_id.email_formatted or user.email_formatted }}</field>
         <field name="partner_to">{{ object.partner_id.id }}</field>
-        <field name="auto_delete" eval="True"/>
+        <!-- False: the sent email stays on the sale order (chatter) as proof of what the customer got. -->
+        <field name="auto_delete" eval="False"/>
         <field name="body_html" type="html">
 <div style="margin: 0px; padding: 0px; font-size: 14px;">
     <t t-set="code" t-value="(object.partner_id.lang or '')[:2]"/>
