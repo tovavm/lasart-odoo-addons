@@ -159,6 +159,12 @@ def _address_vals(lookup, data):
     })
 
 
+def looks_like_codice_fiscale(value):
+    """True for a 16-character Codice Fiscale (letters and digits), spaces and case ignored."""
+    code = (value or "").replace(" ", "").strip().upper()
+    return len(code) == 16 and code.isalnum() and code.isascii()
+
+
 def _codice_fiscale(data):
     return (data.get("codice_fiscale") or "").replace(" ", "").strip().upper()
 

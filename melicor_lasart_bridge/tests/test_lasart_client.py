@@ -10,7 +10,8 @@ import unittest
 
 try:
     from ..lasart_client import (
-        LasartError, classify_pickings, fetch_free_qty, fetch_pickings, push_order, tracking_url)
+        LasartError, classify_pickings, fetch_free_qty, fetch_pickings, looks_like_codice_fiscale,
+        push_order, tracking_url)
 except ImportError:  # run as a plain script outside the Odoo package
     _path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lasart_client.py")
     _spec = importlib.util.spec_from_file_location("lasart_client", _path)
@@ -19,6 +20,7 @@ except ImportError:  # run as a plain script outside the Odoo package
     LasartError, fetch_free_qty, push_order = _mod.LasartError, _mod.fetch_free_qty, _mod.push_order
     classify_pickings, fetch_pickings, tracking_url = (
         _mod.classify_pickings, _mod.fetch_pickings, _mod.tracking_url)
+    looks_like_codice_fiscale = _mod.looks_like_codice_fiscale
 
 
 def _match(row, domain):
@@ -388,6 +390,14 @@ class TestShipments(unittest.TestCase):
 
     def test_no_deliveries_yet_is_not_closed(self):
         self.assertEqual(classify_pickings([], ()), ([], [], False))
+
+    def test_looks_like_codice_fiscale(self):
+        self.assertTrue(looks_like_codice_fiscale("MZHLSA95R59z138I"))
+        self.assertTrue(looks_like_codice_fiscale(" mzh lsa95r59z138i "))
+        self.assertFalse(looks_like_codice_fiscale("PO-12345"))
+        self.assertFalse(looks_like_codice_fiscale("IT06222280015"))
+        self.assertFalse(looks_like_codice_fiscale(""))
+        self.assertFalse(looks_like_codice_fiscale(None))
 
     def test_tracking_url(self):
         mapping = "UPS=https://ups.example/track?n={tracking}\nDPD=\nBRT=https://brt.example/?p={tracking}"
