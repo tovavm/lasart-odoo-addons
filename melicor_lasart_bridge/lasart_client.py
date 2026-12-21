@@ -159,6 +159,10 @@ def _address_vals(lookup, data):
     })
 
 
+def _codice_fiscale(data):
+    return (data.get("codice_fiscale") or "").replace(" ", "").strip().upper()
+
+
 def _create_partner(client, lookup, data, parent_id=None, ptype=None, warnings=None):
     vals = _address_vals(lookup, data)
     vals.update(_clean({
@@ -173,15 +177,31 @@ def _create_partner(client, lookup, data, parent_id=None, ptype=None, warnings=N
         vals["type"] = ptype or "other"
     else:
         vals["company_type"] = "company" if data.get("is_company") else "person"
+        if _codice_fiscale(data):
+            vals["l10n_it_codice_fiscale"] = _codice_fiscale(data)
     try:
         return client.create("res.partner", vals)
     except LasartError:
-        if "vat" not in vals:
+        # Lasart validates VAT and Codice Fiscale; a bad value must not block the order.
+        # Drop one value at a time, then all of them, and warn about what was not saved.
+        optional = [k for k in ("l10n_it_codice_fiscale", "vat") if k in vals]
+        if not optional:
             raise
-        vals.pop("vat")
-        if warnings is not None:
-            warnings.append("VAT number %s was rejected by Lasart and was not saved." % data.get("vat"))
-        return client.create("res.partner", vals)
+        combos = [[k] for k in optional] + ([optional] if len(optional) > 1 else [])
+        last = None
+        for dropped in combos:
+            trial = {k: v for k, v in vals.items() if k not in dropped}
+            try:
+                partner_id = client.create("res.partner", trial)
+            except LasartError as e:
+                last = e
+                continue
+            if warnings is not None:
+                for key in dropped:
+                    warnings.append("%s %s was rejected by Lasart and was not saved." % (
+                        "Codice Fiscale" if key == "l10n_it_codice_fiscale" else "VAT number", vals[key]))
+            return partner_id
+        raise last
 
 
 def _get_customer(client, lookup, data, warnings):
@@ -195,6 +215,7 @@ def _get_customer(client, lookup, data, warnings):
         if rows:
             if len(rows) > 1:
                 warnings.append("Several Lasart contacts have the email %s, the oldest was used." % email)
+            _fill_codice_fiscale(client, rows[0]["id"], data, warnings)
             return rows[0]["id"]
     else:
         warnings.append("The customer has no email, a new Lasart contact was created.")
@@ -222,6 +243,20 @@ def _tag_customer(client, partner_id, team_id, tag_name, warnings):
             client.call("res.partner", "write", [[partner_id], vals])
     except LasartError as e:
         warnings.append("Could not set salesperson, team or tag on the customer: %s" % e)
+
+
+def _fill_codice_fiscale(client, partner_id, data, warnings):
+    """An existing Lasart customer gets the Codice Fiscale only when it has none."""
+    cf = _codice_fiscale(data)
+    if not cf:
+        return
+    try:
+        row = (client.search_read("res.partner", [("id", "=", partner_id)],
+                                  ["l10n_it_codice_fiscale"], limit=1) or [{}])[0]
+        if not row.get("l10n_it_codice_fiscale"):
+            client.call("res.partner", "write", [[partner_id], {"l10n_it_codice_fiscale": cf}])
+    except LasartError as e:
+        warnings.append("Codice Fiscale %s was not saved on the customer: %s" % (cf, e))
 
 
 def _get_child(client, lookup, parent_id, data, ptype, warnings):

@@ -59,6 +59,7 @@ class LasartBridgeOrder(models.Model):
             "state_code": partner.state_id.code or "",
             "vat": partner.vat or "",
             "is_company": bool(partner.is_company),
+            "codice_fiscale": getattr(partner, "l10n_it_codice_fiscale", "") or "",
         }
 
     def _build_payload(self, cfg):
@@ -86,12 +87,15 @@ class LasartBridgeOrder(models.Model):
             return None
         partner = order.partner_id
         shipping, invoice = order.partner_shipping_id, order.partner_invoice_id
+        customer = self._partner_data(partner)
+        if not customer["codice_fiscale"] and invoice:  # the customer may have typed it on the invoice address
+            customer["codice_fiscale"] = getattr(invoice, "l10n_it_codice_fiscale", "") or ""
         return {
             "ref": order.name,
             "team_name": cfg.team_name,
             "pricelist_name": cfg.pricelist_name,
             "partner_tag": (cfg.partner_tag_name or "").strip(),
-            "customer": self._partner_data(partner),
+            "customer": customer,
             "shipping": self._partner_data(shipping) if shipping and shipping != partner else None,
             "invoice": self._partner_data(invoice) if invoice and invoice != partner else None,
             "lines": lines,

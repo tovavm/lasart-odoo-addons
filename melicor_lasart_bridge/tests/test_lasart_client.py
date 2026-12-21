@@ -67,6 +67,7 @@ class FakeLasart:
         self.fail_confirm = False
         self.has_template_field = True
         self.fail_partner_write = False
+        self.reject_cf = False
 
     def search_read(self, model, domain, fields, limit=None, order=None):
         rows = [dict(r) for r in self.data[model] if _match(r, domain)]
@@ -81,6 +82,8 @@ class FakeLasart:
             else:
                 row[key] = value
         if model == "res.partner":
+            if self.reject_cf and vals.get("l10n_it_codice_fiscale"):
+                raise LasartError("res.partner.create: The Codice Fiscale is wrong")
             row.setdefault("parent_id", False)
         if model == "sale.order":
             row.update({"name": "S%05d" % self.next_id, "state": "draft", "picking_ids": [],
@@ -200,6 +203,36 @@ class TestPushOrder(unittest.TestCase):
         res = push_order(self.api, payload(partner_tag="B2C"))
         self.assertEqual(res["state"], "sale")
         self.assertTrue(any("salesperson" in w for w in res["warnings"]))
+
+    def test_codice_fiscale_goes_into_a_new_customer_normalised(self):
+        cust = dict(payload()["customer"], codice_fiscale=" rssmra85m01h501z ")
+        push_order(self.api, payload(customer=cust))
+        self.assertEqual(self.api.data["res.partner"][0]["l10n_it_codice_fiscale"], "RSSMRA85M01H501Z")
+
+    def test_no_codice_fiscale_means_nothing_is_written(self):
+        push_order(self.api, payload())
+        self.assertNotIn("l10n_it_codice_fiscale", self.api.data["res.partner"][0])
+
+    def test_existing_customer_gets_codice_fiscale_only_when_empty(self):
+        self.api.data["res.partner"].append({
+            "id": 900, "email": "anna_rossi@example.com", "parent_id": False})
+        self.api.data["res.partner"].append({
+            "id": 901, "email": "other@example.com", "parent_id": False,
+            "l10n_it_codice_fiscale": "OLD"})
+        cust = dict(payload()["customer"], codice_fiscale="RSSMRA85M01H501Z")
+        push_order(self.api, payload(customer=cust))
+        self.assertEqual(self.api.data["res.partner"][0]["l10n_it_codice_fiscale"], "RSSMRA85M01H501Z")
+        cust2 = dict(cust, email="other@example.com")
+        push_order(self.api, payload(ref="S00043", customer=cust2))
+        self.assertEqual(self.api.data["res.partner"][1]["l10n_it_codice_fiscale"], "OLD")
+
+    def test_rejected_codice_fiscale_does_not_block_the_order(self):
+        self.api.reject_cf = True
+        cust = dict(payload()["customer"], codice_fiscale="BAD")
+        res = push_order(self.api, payload(customer=cust))
+        self.assertEqual(res["state"], "sale")
+        self.assertTrue(any("Codice Fiscale BAD" in w for w in res["warnings"]))
+        self.assertNotIn("l10n_it_codice_fiscale", self.api.data["res.partner"][0])
 
     def test_order_created_without_quotation_template(self):
         push_order(self.api, payload())
